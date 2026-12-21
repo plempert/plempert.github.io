@@ -417,15 +417,29 @@ document.getElementById("toggle-list-view").addEventListener("click", () => {
     setActiveViewButton("toggle-list-view");
 });
 
+// Plain-language help for each way getting the location can fail.
+function locationErrorMessage(err) {
+    if (err.code === err.PERMISSION_DENIED) {
+        return "Location is blocked for this site. Allow location in your browser's site settings " +
+            "(the icon at the left of the address bar), and on a Mac also turn on Location Services " +
+            "for your browser in System Settings → Privacy & Security. Then try Near me again.";
+    }
+    if (err.code === err.TIMEOUT) {
+        return "Finding your location took too long. Try Near me again.";
+    }
+    return "Your location isn't available right now. Check that location or Wi-Fi is on, then try again.";
+}
+
 document.getElementById("search-by-user-location").addEventListener("click", () => {
     if (!navigator.geolocation) {
         showStatus("Your browser does not support location.");
         return;
     }
+    // A Wi-Fi-based position is accurate enough to find nearby restaurants and much faster than GPS.
     const options = {
-        enableHighAccuracy: true,
-        timeout: 5000,
-        maximumAge: 0
+        enableHighAccuracy: false,
+        timeout: 15000,
+        maximumAge: 60000
     };
     showStatus("Finding your location…");
     navigator.geolocation.getCurrentPosition(pos => {
@@ -434,7 +448,7 @@ document.getElementById("search-by-user-location").addEventListener("click", () 
         const lon = pos.coords.longitude;
         search(boxWhere(lat - offset, lon - offset, lat + offset, lon + offset));
     }, err => {
-        showStatus(`Could not get your location: ${err.message}`);
+        showStatus(locationErrorMessage(err));
     }, options);
 });
 
