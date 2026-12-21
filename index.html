@@ -2,31 +2,44 @@
 <html lang="en">
     <head>
         <meta charset="utf-8">
-        <title>NYC Food Grades has moved</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="robots" content="noindex">
-        <link rel="canonical" href="https://plempert.github.io/nyc-food-grades/">
-        <meta http-equiv="refresh" content="0; url=/nyc-food-grades/">
-        <script>
-            // Keep any query or #hash when sending visitors to the new address.
-            location.replace("/nyc-food-grades/" + location.search + location.hash);
-        </script>
-        <style>
-            body {
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-                display: grid;
-                place-items: center;
-                min-height: 100vh;
-                margin: 0;
-                background: #f4f5f7;
-                color: #111827;
-            }
-            a {
-                color: #2563eb;
-            }
-        </style>
+        <title>Projects · plempert</title>
+        <meta name="description" content="Projects by plempert.">
+        <link rel="icon" href="favicon.svg" type="image/svg+xml">
+        <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+        <link rel="stylesheet" href="styles.css">
     </head>
     <body>
-        <p>NYC Food Grades has moved to <a href="/nyc-food-grades/">plempert.github.io/nyc-food-grades</a>.</p>
+        <main class="page">
+            <header class="page-header">
+                <h1>Projects</h1>
+                <p class="subtitle">Things I've built. More coming soon.</p>
+                <a class="profile-link" href="https://github.com/plempert">
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+                    github.com/plempert
+                </a>
+            </header>
+
+            <ul class="projects">
+                <li class="project">
+                    <img class="project-icon" src="images/nyc-food-grades.svg" alt="" width="64" height="64">
+                    <div class="project-body">
+                        <h2><a class="project-link" href="/nyc-food-grades/">NYC Food Grades</a></h2>
+                        <p>A map of New York City restaurant inspections. See each restaurant's letter grade,
+                            whether its latest inspection found rats, roaches or mice, and its full inspection history.</p>
+                        <ul class="tags" aria-label="Built with">
+                            <li>Web app</li>
+                            <li>Leaflet</li>
+                            <li>NYC Open Data</li>
+                        </ul>
+                        <div class="project-actions">
+                            <span class="open-hint" aria-hidden="true">Open app →</span>
+                            <a class="source-link" href="https://github.com/plempert/nyc-food-grades">Source code</a>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </main>
     </body>
 </html>
