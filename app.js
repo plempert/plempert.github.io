@@ -5,8 +5,9 @@ const ROW_LIMIT = 5000;
 // center of the map
 const center = [40.712, -74.006];
 
-// Create the map
-const map = L.map('map-view').setView(center, 10);
+// Create the full-screen map, with zoom buttons at the bottom right, clear of the panels
+const map = L.map('map-view', {zoomControl: false}).setView(center, 11);
+L.control.zoom({position: 'bottomright'}).addTo(map);
 let markers = [];
 
 // Set up the OSM layer
@@ -48,14 +49,6 @@ async function queryInspections(where, order) {
     return response.json();
 }
 
-function makeViewButton(restaurant) {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "btn btn-secondary btn-sm ml-4";
-    button.textContent = "View";
-    button.addEventListener("click", () => showViolations(restaurant.camis, restaurant.dba));
-    return button;
-}
 
 const PEST_COLORS = { fill: "#8b0000", text: "#fff" };
 const CLEAN_COLORS = { fill: "#90ee90", text: "#1a1a1a" };
@@ -110,18 +103,24 @@ function addMarkers(restaurants) {
         name.textContent = restaurant.dba;
         const grade = document.createElement("div");
         grade.textContent = gradeLabel(restaurant);
-        popupContent.append(name, makeViewButton(restaurant), grade);
+        popupContent.append(name, grade);
 
         const marker = L.marker([restaurant.latitude, restaurant.longitude], {
             icon: iconFor(restaurant),
             title: `${restaurant.dba}: ${gradeLabel(restaurant)}`
         });
-        marker.addTo(map).bindPopup(popupContent);
+        // Tapping a pin labels it with a popup and loads its inspections straight away.
+        // keepPinVisible moves the map instead of Leaflet's popup auto-pan, which ignores the panels.
+        marker.addTo(map).bindPopup(popupContent, {autoPan: false});
+        marker.on("click", () => {
+            showViolations(restaurant.camis, restaurant.dba);
+            keepPinVisible(marker.getLatLng());
+        });
         markers.push(marker);
     });
 
     if (located.length > 0) {
-        map.fitBounds(located.map(r => [r.latitude, r.longitude]));
+        fitResults(located.map(r => [r.latitude, r.longitude]));
     }
 }
 
@@ -130,13 +129,23 @@ function fillRestaurantsTable(restaurants) {
     tableBody.innerHTML = "";
     restaurants.forEach(restaurant => {
         const row = document.createElement("tr");
-        row.className = restaurant.hasPestViolation ? "row-pest" : "row-clean";
+        row.className = `restaurant-row ${restaurant.hasPestViolation ? "row-pest" : "row-clean"}`;
+        // The whole row opens the restaurant's inspections, by click, tap, Enter or Space.
+        row.tabIndex = 0;
+        row.setAttribute("aria-label", `${restaurant.dba}, ${gradeLabel(restaurant)}. Show inspections`);
+        row.addEventListener("click", () => showViolations(restaurant.camis, restaurant.dba));
+        row.addEventListener("keydown", event => {
+            if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                showViolations(restaurant.camis, restaurant.dba);
+            }
+        });
         row.innerHTML = `
-            <td>${escapeHtml(restaurant.dba)}</td>
-            <td>${escapeHtml(restaurant.building)} ${escapeHtml(restaurant.street)}, ${escapeHtml(restaurant.boro)} ${escapeHtml(restaurant.zipcode)}</td>
-            <td class="grade-cell">${escapeHtml(restaurant.currentGrade || "–")}</td>
-            <td></td>`;
-        row.lastElementChild.append(makeViewButton(restaurant));
+            <td>
+                <div class="restaurant-name-cell">${escapeHtml(restaurant.dba)}</div>
+                <div class="restaurant-address">${escapeHtml(restaurant.building)} ${escapeHtml(restaurant.street)}, ${escapeHtml(restaurant.boro)} ${escapeHtml(restaurant.zipcode)}</div>
+            </td>
+            <td class="grade-cell">${escapeHtml(restaurant.currentGrade || "–")}</td>`;
         tableBody.append(row);
     });
 }
@@ -213,28 +222,103 @@ function renderInspection(inspection) {
     </section>`;
 }
 
+// Counts requests so a slow response for an earlier tap can't replace a later one.
+let latestDetailsRequest = 0;
+
+function openDetails(restaurantName) {
+    document.getElementById("restaurant-name").innerHTML = `<h2>${escapeHtml(restaurantName)}</h2>`;
+    document.getElementById("inspection-list").innerHTML = `<p class="inspection-loading">Loading inspections…</p>`;
+    document.getElementById("overlay").classList.add("showing-details");
+    document.getElementById("restaurant-details").classList.remove("d-none");
+    document.getElementById("violations").scrollTop = 0;
+}
+
+function closeDetails() {
+    latestDetailsRequest++;
+    document.getElementById("restaurant-details").classList.add("d-none");
+    document.getElementById("overlay").classList.remove("showing-details");
+    map.closePopup();
+}
+
 async function showViolations(camis, restaurantName) {
+    const request = ++latestDetailsRequest;
+    openDetails(restaurantName);
+
     let rows;
     try {
         rows = await queryInspections(`camis = ${soqlString(camis)}`, "inspection_date DESC");
     } catch (err) {
-        showStatus(`Could not load violations: ${err.message}`);
+        if (request === latestDetailsRequest) {
+            document.getElementById("inspection-list").innerHTML =
+                `<p class="inspection-empty">Could not load inspections: ${escapeHtml(err.message)}</p>`;
+        }
         return;
     }
-    showStatus("");
+    if (request !== latestDetailsRequest) {
+        return;
+    }
 
-    const list = document.querySelector("#inspection-list");
+    const list = document.getElementById("inspection-list");
     if (rows.length === 0) {
         list.innerHTML = `<p class="inspection-empty">No inspections found.</p>`;
     } else {
         list.innerHTML = groupByInspection(rows).map(renderInspection).join('');
     }
-
-    const nameElement = document.getElementById("restaurant-name");
-    nameElement.innerHTML = `<h2>${escapeHtml(restaurantName || rows[0]?.dba)}</h2>`;
-    document.getElementById("restaurant-details").classList.remove('d-none');
-    document.getElementById("restaurant-details").scrollIntoView({behavior: "smooth", block: "start", inline: "nearest"});
 }
+
+function isPhoneLayout() {
+    return window.matchMedia("(max-width: 576px)").matches;
+}
+
+// How much of the map's edges the floating panels cover, as Leaflet padding.
+function panelPadding() {
+    if (isPhoneLayout()) {
+        // Search card across the top, list or inspections sheet along the bottom.
+        const controlsBottom = document.querySelector(".controls").getBoundingClientRect().bottom;
+        const sheet = [...document.querySelectorAll(".side-panel")].find(panel => panel.offsetParent !== null);
+        const sheetTop = sheet ? sheet.getBoundingClientRect().top : window.innerHeight;
+        return {topLeft: [30, controlsBottom + 30], bottomRight: [30, window.innerHeight - sheetTop + 30]};
+    }
+    // Column of panels down the left side.
+    const overlayRight = document.getElementById("overlay").getBoundingClientRect().right;
+    return {topLeft: [overlayRight + 40, 40], bottomRight: [70, 40]};
+}
+
+// Zoom to the results, in the part of the map the panels don't cover.
+function fitResults(bounds) {
+    const padding = panelPadding();
+    map.fitBounds(bounds, {paddingTopLeft: padding.topLeft, paddingBottomRight: padding.bottomRight, maxZoom: 17});
+}
+
+// Pan the map so a tapped pin, and its name popup, aren't hidden behind the panels.
+function keepPinVisible(latlng) {
+    const padding = panelPadding();
+    if (isPhoneLayout()) {
+        // The sheet already shows the name in large type, and the strip of map above it
+        // is too short for a popup, so drop the popup and keep just the pin in view.
+        map.closePopup();
+        map.panInside(latlng, {
+            paddingTopLeft: [30, padding.topLeft[1] - 10 + 45],
+            paddingBottomRight: [30, padding.bottomRight[1] - 10]
+        });
+        return;
+    }
+    const size = map.getSize();
+    const freeWidth = size.x - padding.topLeft[0] - padding.bottomRight[0];
+    // The popup reaches about 110px either side of the pin and 90px above it.
+    const side = Math.max(0, Math.min(110, (freeWidth - 40) / 2));
+    map.panInside(latlng, {
+        paddingTopLeft: [padding.topLeft[0] + side, padding.topLeft[1] + 90],
+        paddingBottomRight: [padding.bottomRight[0] + side, padding.bottomRight[1]]
+    });
+}
+
+document.getElementById("close-details").addEventListener("click", closeDetails);
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !document.getElementById("restaurant-details").classList.contains("d-none")) {
+        closeDetails();
+    }
+});
 
 function showRestaurants(rows) {
     // Rows come newest first, so the first row seen for each restaurant is its latest inspection.
@@ -282,6 +366,7 @@ function showRestaurants(rows) {
 }
 
 async function search(where) {
+    closeDetails();
     showStatus("Searching…");
     try {
         showRestaurants(await queryInspections(where, "inspection_date DESC"));
@@ -321,18 +406,15 @@ function setActiveViewButton(activeId) {
     });
 }
 
+// The map is always on screen; List shows the list panel over it and Map hides it.
 document.getElementById("toggle-map-view").addEventListener("click", () => {
-    document.getElementById("map-view").classList.remove('d-none');
     document.getElementById("list-view").classList.add('d-none');
     setActiveViewButton("toggle-map-view");
-    map.invalidateSize();
 });
 
 document.getElementById("toggle-list-view").addEventListener("click", () => {
-    document.getElementById("map-view").classList.add('d-none');
     document.getElementById("list-view").classList.remove('d-none');
     setActiveViewButton("toggle-list-view");
-    map.invalidateSize();
 });
 
 document.getElementById("search-by-user-location").addEventListener("click", () => {
@@ -356,7 +438,17 @@ document.getElementById("search-by-user-location").addEventListener("click", () 
     }, options);
 });
 
+// The part of the map not hidden behind the panels.
+function visibleMapBounds() {
+    const padding = panelPadding();
+    const size = map.getSize();
+    return L.latLngBounds(
+        map.containerPointToLatLng(padding.topLeft),
+        map.containerPointToLatLng([size.x - padding.bottomRight[0], size.y - padding.bottomRight[1]])
+    );
+}
+
 document.getElementById("search-by-map-area").addEventListener("click", () => {
-    const bounds = map.getBounds();
+    const bounds = visibleMapBounds();
     search(boxWhere(bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()));
 });

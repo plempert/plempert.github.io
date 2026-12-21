@@ -12,13 +12,13 @@
     </head>
 
     <body>
-        <div class="container app">
-            <header id="banner" class="app-header">
-                <h1>NYC Food Grades</h1>
-                <p class="app-subtitle">Inspection grades and violations for New York City restaurants</p>
-            </header>
+        <!-- The map fills the screen; everything else floats on top of it -->
+        <div id="map-view"></div>
 
+        <div class="overlay" id="overlay">
             <section class="panel controls">
+                <h1 class="app-title">NYC Food Grades</h1>
+
                 <div class="search-bar">
                     <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -29,15 +29,15 @@
 
                 <div class="controls-row">
                     <div class="quick-searches">
-                        <button id="search-by-user-location" type="button" class="btn-chip">
+                        <button id="search-by-user-location" type="button" class="btn-chip" aria-label="Search by your location">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-                            Search by your location
+                            Near me
                         </button>
-                        <button id="search-by-map-area" type="button" class="btn-chip">
+                        <button id="search-by-map-area" type="button" class="btn-chip" aria-label="Search map area">
                             <svg viewBox="0 0 24 24" aria-hidden="true">
                                 <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>
                             </svg>
-                            Search map area
+                            Search this area
                         </button>
                     </div>
 
@@ -50,29 +50,29 @@
                 <div id="status" class="status d-none" role="status" aria-live="polite"></div>
             </section>
 
-            <section class="panel results">
-                <div id="map-view"></div>
-                <div id="list-view" class="d-none">
-                    <table class="table" id="restaurants">
-                        <thead>
-                            <tr>
-                                <th scope="col">Name</th>
-                                <th scope="col">Address</th>
-                                <th scope="col" class="text-center">Grade</th>
-                                <th scope="col"><span class="sr-only">View</span></th>
-                            </tr>
-                        </thead>
-                        <tbody id="restaurants-table-body"></tbody>
-                    </table>
-                </div>
+            <section class="panel side-panel d-none" id="list-view" aria-label="Restaurants">
+                <table class="table" id="restaurants">
+                    <thead>
+                        <tr>
+                            <th scope="col">Restaurant</th>
+                            <th scope="col" class="text-center">Grade</th>
+                        </tr>
+                    </thead>
+                    <tbody id="restaurants-table-body"></tbody>
+                </table>
             </section>
 
-            <section class="panel restaurant-details d-none" id="restaurant-details">
-                <div id="restaurant-name"></div>
+            <aside class="panel side-panel restaurant-details d-none" id="restaurant-details" aria-labelledby="restaurant-name">
+                <div class="details-header">
+                    <div id="restaurant-name"></div>
+                    <button id="close-details" type="button" class="close-button" aria-label="Close inspections">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+                    </button>
+                </div>
                 <div id="violations">
                     <div id="inspection-list"></div>
                 </div>
-            </section>
+            </aside>
         </div>
 
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"

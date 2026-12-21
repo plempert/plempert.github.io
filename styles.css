@@ -10,6 +10,12 @@
     --shadow: 0 1px 2px rgba(17, 24, 39, 0.04), 0 4px 16px rgba(17, 24, 39, 0.06);
 }
 
+html,
+body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+}
 body {
     background-color: var(--bg);
     color: var(--text);
@@ -17,25 +23,28 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-.app {
-    max-width: 960px;
-    padding-top: 40px;
-    padding-bottom: 48px;
+/* Full-screen map */
+#map-view {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
 }
 
-/* Header */
-.app-header {
-    margin-bottom: 24px;
+/* Everything that floats over the map: a column on the left */
+.overlay {
+    position: fixed;
+    top: 12px;
+    left: 12px;
+    bottom: 12px;
+    width: 440px;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: none; /* let the map get clicks in the gaps */
 }
-.app-header h1 {
-    font-size: 2rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    margin-bottom: 4px;
-}
-.app-subtitle {
-    color: var(--muted);
-    margin: 0;
+.overlay > * {
+    pointer-events: auto;
 }
 
 /* Cards */
@@ -43,14 +52,39 @@ body {
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    margin-bottom: 20px;
+    box-shadow: 0 4px 24px rgba(17, 24, 39, 0.16);
 }
 .controls {
-    padding: 16px;
+    flex-shrink: 0;
+    padding: 14px;
 }
-.results {
+.app-title {
+    font-size: 1.1rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    margin: 0 0 10px 2px;
+}
+
+/* The list and the inspections share the space below the search card */
+.side-panel {
+    flex: 0 1 auto;
+    min-height: 0;
     overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    animation: panel-in 0.18s ease-out;
+}
+@keyframes panel-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+#list-view {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+/* While a restaurant is open, its inspections take the list's place */
+.overlay.showing-details #list-view {
+    display: none;
 }
 
 /* Search bar */
@@ -93,6 +127,14 @@ button {
     font: inherit;
     cursor: pointer;
 }
+/* Show a focus ring for keyboard users only, not after a mouse click or tap */
+button:focus:not(:focus-visible) {
+    outline: none;
+}
+button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
 .btn-accent {
     background: var(--accent);
     color: #fff;
@@ -127,7 +169,7 @@ button {
     color: var(--text);
     border: 1px solid var(--border);
     border-radius: 999px;
-    padding: 6px 14px;
+    padding: 6px 12px;
     font-size: 0.875rem;
     font-weight: 500;
     transition: background 0.15s, border-color 0.15s;
@@ -158,7 +200,7 @@ button {
     background: transparent;
     color: var(--muted);
     border-radius: 8px;
-    padding: 5px 18px;
+    padding: 5px 14px;
     font-size: 0.875rem;
     font-weight: 500;
 }
@@ -176,15 +218,6 @@ button {
     background: #eff6ff;
     color: #1e40af;
     font-size: 0.9rem;
-}
-
-/* Map and list share a height so switching doesn't make the page jump */
-#map-view {
-    height: 460px;
-}
-#list-view {
-    max-height: 460px;
-    overflow-y: auto;
 }
 
 /* Tables */
@@ -207,6 +240,7 @@ button {
 .table td {
     vertical-align: middle;
     border-top: 1px solid var(--border);
+    font-size: 0.875rem;
 }
 
 /* Restaurants with a rats, roaches or mice violation at their latest inspection */
@@ -218,23 +252,36 @@ button {
 .row-clean {
     background-color: #90ee90;
 }
+.restaurant-name-cell {
+    font-weight: 600;
+}
+.restaurant-address {
+    font-size: 0.8rem;
+    opacity: 0.75; /* readable on both the red and the green rows */
+}
 .grade-cell {
     font-weight: 700;
     font-size: 1.05rem;
     text-align: center;
 }
 
-/* View buttons in the list and map popups */
-.btn.btn-secondary.btn-sm {
-    background: var(--surface);
-    color: var(--text);
-    border: 1px solid rgba(17, 24, 39, 0.15);
-    border-radius: 8px;
-    font-weight: 500;
-    padding: 3px 12px;
+/* Each list row opens that restaurant's inspections */
+.restaurant-row {
+    cursor: pointer;
+    transition: filter 0.12s;
 }
-.btn.btn-secondary.btn-sm:hover {
-    background: #f3f4f6;
+.restaurant-row:hover {
+    filter: brightness(0.94);
+}
+.restaurant-row:active {
+    filter: brightness(0.88);
+}
+.restaurant-row:focus {
+    outline: none;
+}
+.restaurant-row:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
 }
 
 /* Map popups */
@@ -251,21 +298,54 @@ button {
     font-family: inherit;
 }
 
-/* The chosen restaurant's name and its inspections */
+/* The chosen restaurant's inspections */
 .restaurant-details {
-    scroll-margin-top: 16px;
+    flex: 1 1 auto;
 }
-#restaurant-name {
-    padding: 20px 20px 4px;
+.details-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 16px 8px 20px;
+    border-bottom: 1px solid var(--border);
 }
 #restaurant-name h2 {
-    font-size: 1.35rem;
+    font-size: 1.2rem;
     font-weight: 700;
     letter-spacing: -0.01em;
-    margin: 0;
+    margin: 2px 0 6px;
+}
+.close-button {
+    flex-shrink: 0;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: 8px;
+    background: #f3f4f6;
+}
+.close-button:hover {
+    background: #e5e7eb;
+}
+.close-button svg {
+    width: 16px;
+    height: 16px;
+    stroke: var(--text);
+    stroke-width: 2.2;
+    stroke-linecap: round;
 }
 #violations {
-    padding: 8px 20px 20px;
+    flex: 1;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 20px 20px;
+}
+.inspection-loading {
+    color: var(--muted);
+    padding-top: 16px;
 }
 
 /* One block per inspection, newest first, linked by a timeline rail */
@@ -353,23 +433,45 @@ button {
     color: var(--muted);
 }
 
+/* Map zoom buttons sit at the bottom right, clear of the left column */
+.leaflet-control-zoom {
+    border: 0 !important;
+    box-shadow: 0 4px 24px rgba(17, 24, 39, 0.16) !important;
+}
+
+/* Phones: search card across the top, list and inspections as a sheet from the bottom */
 @media (max-width: 576px) {
-    .app {
-        padding-top: 24px;
+    .overlay {
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        bottom: 24px; /* keep the map credit visible */
+        width: auto;
     }
-    .app-header h1 {
-        font-size: 1.6rem;
+    .controls {
+        padding: 12px;
     }
-    .controls-row,
+    .app-title {
+        display: none;
+    }
+    .controls-row {
+        margin-top: 10px;
+    }
     .segmented {
         width: 100%;
     }
     .segmented button {
         flex: 1;
     }
-    #map-view,
-    #list-view {
-        height: 360px;
-        max-height: 360px;
+    .side-panel {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 55%;
+        border-radius: 18px 18px 14px 14px;
+    }
+    .leaflet-control-zoom {
+        display: none;
     }
 }
