@@ -433,6 +433,36 @@ button:focus-visible {
     color: var(--muted);
 }
 
+/* The user's location from Near me: blue dot, white ring, soft pulse */
+.user-location {
+    position: relative;
+}
+.user-location-dot {
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    background: #0a84ff;
+    border: 3px solid #ffffff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.user-location-pulse {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgba(10, 132, 255, 0.35);
+    animation: user-location-pulse 2s ease-out infinite;
+}
+@keyframes user-location-pulse {
+    from { transform: scale(1); opacity: 0.8; }
+    to { transform: scale(2.6); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .user-location-pulse {
+        animation: none;
+        opacity: 0;
+    }
+}
+
 /* Map zoom buttons sit at the bottom right, clear of the left column */
 .leaflet-control-zoom {
     border: 0 !important;
@@ -440,7 +470,7 @@ button:focus-visible {
 }
 
 /* Phones: search card across the top, list and inspections as a sheet from the bottom */
-@media (max-width: 576px) {
+@media (max-width: 767px) {
     .overlay {
         top: 8px;
         left: 8px;
@@ -473,5 +503,10 @@ button:focus-visible {
     }
     .leaflet-control-zoom {
         display: none;
+    }
+    /* Keep the map credit on one line, just below the bottom sheet */
+    .leaflet-control-attribution {
+        font-size: 9.5px;
+        white-space: nowrap;
     }
 }

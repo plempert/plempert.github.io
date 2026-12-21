@@ -6,15 +6,29 @@ const ROW_LIMIT = 5000;
 const center = [40.712, -74.006];
 
 // Create the full-screen map, with zoom buttons at the bottom right, clear of the panels
-const map = L.map('map-view', {zoomControl: false}).setView(center, 11);
+const map = L.map('map-view', {zoomControl: false, maxZoom: 19}).setView(center, 11);
 L.control.zoom({position: 'bottomright'}).addTo(map);
 let markers = [];
 
-// Set up the OSM layer
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-}).addTo(map);
+// Base map: OpenFreeMap's quiet "Positron" style, so the restaurant pins stand out.
+// It needs MapLibre and WebGL; without them, fall back to the standard OpenStreetMap tiles.
+function canDrawVectorMap() {
+    if (!window.maplibregl || !L.maplibreGL) {
+        return false;
+    }
+    const canvas = document.createElement("canvas");
+    return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+}
+
+if (canDrawVectorMap()) {
+    // The style supplies its own credit line (OpenFreeMap, OpenMapTiles, OpenStreetMap).
+    L.maplibreGL({style: 'https://tiles.openfreemap.org/styles/positron'}).addTo(map);
+} else {
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }).addTo(map);
+}
 
 function escapeHtml(value) {
     return String(value ?? "")
@@ -267,7 +281,7 @@ async function showViolations(camis, restaurantName) {
 }
 
 function isPhoneLayout() {
-    return window.matchMedia("(max-width: 576px)").matches;
+    return window.matchMedia("(max-width: 767px)").matches;
 }
 
 // How much of the map's edges the floating panels cover, as Leaflet padding.
@@ -417,6 +431,41 @@ document.getElementById("toggle-list-view").addEventListener("click", () => {
     setActiveViewButton("toggle-list-view");
 });
 
+// The user's position: a blue dot with a white ring, inside a light blue circle showing
+// how accurate the position is. Both ignore taps, so pins underneath stay tappable.
+let userLocationDot = null;
+let userAccuracyCircle = null;
+
+function showUserLocation(latlng, accuracyMeters) {
+    if (!userLocationDot) {
+        userAccuracyCircle = L.circle(latlng, {
+            radius: accuracyMeters || 0,
+            interactive: false,
+            stroke: true,
+            color: "#0a84ff",
+            weight: 1,
+            opacity: 0.35,
+            fillColor: "#0a84ff",
+            fillOpacity: 0.12
+        }).addTo(map);
+        userLocationDot = L.marker(latlng, {
+            icon: L.divIcon({
+                className: "user-location",
+                html: '<span class="user-location-pulse"></span><span class="user-location-dot"></span>',
+                iconSize: [22, 22],
+                iconAnchor: [11, 11]
+            }),
+            interactive: false,
+            keyboard: false,
+            zIndexOffset: 1000, // drawn above the restaurant pins
+            title: "Your location"
+        }).addTo(map);
+    } else {
+        userLocationDot.setLatLng(latlng);
+        userAccuracyCircle.setLatLng(latlng).setRadius(accuracyMeters || 0);
+    }
+}
+
 // Plain-language help for each way getting the location can fail.
 function locationErrorMessage(err) {
     if (err.code === err.PERMISSION_DENIED) {
@@ -446,6 +495,7 @@ document.getElementById("search-by-user-location").addEventListener("click", () 
         const offset = 3.0 / 1000.0;
         const lat = pos.coords.latitude;
         const lon = pos.coords.longitude;
+        showUserLocation([lat, lon], pos.coords.accuracy);
         search(boxWhere(lat - offset, lon - offset, lat + offset, lon + offset));
     }, err => {
         showStatus(locationErrorMessage(err));
