@@ -10,3 +10,16 @@ body {background-color: #E2E1E1;}
  font-family: sans-serif;
 }
 
+/* Restaurants with a rats, roaches or mice violation */
+.row-pest {
+    background-color: #8b0000;
+    color: #fff;
+}
+/* Restaurants without one */
+.row-clean {
+    background-color: #90ee90;
+}
+.grade-cell {
+    font-weight: bold;
+    text-align: center;
+}
