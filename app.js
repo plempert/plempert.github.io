@@ -146,6 +146,73 @@ function isPest(description) {
     return ['rats', 'roaches', 'mice'].some(pest => text.includes(pest));
 }
 
+// Rows come one per violation. Group them into inspections, keeping the newest-first order.
+function groupByInspection(rows) {
+    const inspections = new Map();
+    rows.forEach(row => {
+        const key = `${row.inspection_date}|${row.inspection_type}`;
+        if (!inspections.has(key)) {
+            inspections.set(key, {
+                date: row.inspection_date || "",
+                type: row.inspection_type,
+                grade: null,
+                violations: []
+            });
+        }
+        const inspection = inspections.get(key);
+        if (['A', 'B', 'C'].includes(row.grade)) {
+            inspection.grade = row.grade;
+        }
+        if (row.violation_description) {
+            inspection.violations.push(row.violation_description);
+        }
+    });
+    return Array.from(inspections.values());
+}
+
+function formatInspectionDate(isoDate) {
+    const [year, month, day] = isoDate.slice(0, 10).split("-").map(Number);
+    if (!year || year === 1900) {
+        return "Not yet inspected";
+    }
+    return new Date(year, month - 1, day).toLocaleDateString("en-US", {
+        month: "short", day: "numeric", year: "numeric"
+    });
+}
+
+function renderInspection(inspection) {
+    // 1900-01-01 is the dataset's placeholder for a restaurant with no inspection yet.
+    if (inspection.date.startsWith("1900-01-01")) {
+        return `<section class="inspection">
+            <header class="inspection-header">
+                <div class="inspection-date">Not yet inspected</div>
+            </header>
+        </section>`;
+    }
+    const count = inspection.violations.length;
+    const countLabel = count === 0 ? "No violations" : count === 1 ? "1 violation" : `${count} violations`;
+    const hasPest = inspection.violations.some(isPest);
+    const badges = [
+        hasPest ? `<span class="badge-pest">Pests</span>` : "",
+        inspection.grade ? `<span class="badge-grade">Grade ${escapeHtml(inspection.grade)}</span>` : ""
+    ].join("");
+    const items = count === 0
+        ? `<li class="violation-none">No violations recorded.</li>`
+        : inspection.violations.map(text =>
+            `<li${isPest(text) ? " class='violation-pest'" : ""}>${escapeHtml(text)}</li>`).join("");
+
+    return `<section class="inspection">
+        <header class="inspection-header">
+            <div>
+                <div class="inspection-date">${escapeHtml(formatInspectionDate(inspection.date))}</div>
+                <div class="inspection-meta">${escapeHtml(inspection.type || "Inspection")} · ${countLabel}</div>
+            </div>
+            <div class="inspection-badges">${badges}</div>
+        </header>
+        <ul class="violation-list">${items}</ul>
+    </section>`;
+}
+
 async function showViolations(camis, restaurantName) {
     let rows;
     try {
@@ -156,26 +223,17 @@ async function showViolations(camis, restaurantName) {
     }
     showStatus("");
 
-    const tableBody = document.querySelector("#tableBody");
+    const list = document.querySelector("#inspection-list");
     if (rows.length === 0) {
-        tableBody.innerHTML = `<tr><td colspan="2">No inspections found.</td></tr>`;
+        list.innerHTML = `<p class="inspection-empty">No inspections found.</p>`;
     } else {
-        tableBody.innerHTML = rows.map(row => {
-            const rowClass = isPest(row.violation_description) ? " class='table-danger'" : "";
-            const date = (row.inspection_date || "").slice(0, 10);
-            const description = row.violation_description || "No violations recorded.";
-            return `<tr${rowClass}>
-                <td class="nowrap">${escapeHtml(date)}</td>
-                <td>${escapeHtml(description)}</td>
-            </tr>`;
-        }).join('');
+        list.innerHTML = groupByInspection(rows).map(renderInspection).join('');
     }
 
     const nameElement = document.getElementById("restaurant-name");
     nameElement.innerHTML = `<h2>${escapeHtml(restaurantName || rows[0]?.dba)}</h2>`;
-    nameElement.classList.remove('d-none');
-    document.getElementById("violations").classList.remove('d-none');
-    nameElement.scrollIntoView({behavior: "smooth", block: "start", inline: "nearest"});
+    document.getElementById("restaurant-details").classList.remove('d-none');
+    document.getElementById("restaurant-details").scrollIntoView({behavior: "smooth", block: "start", inline: "nearest"});
 }
 
 function showRestaurants(rows) {
@@ -217,7 +275,7 @@ function showRestaurants(rows) {
     if (restaurants.length === 0) {
         showStatus("No restaurants found.");
     } else if (rows.length >= ROW_LIMIT) {
-        showStatus("Too many results: some restaurants may be missing. Try a smaller area.");
+        showStatus("Too many results: some restaurants may be missing. Try a more specific name or a smaller area.");
     } else {
         showStatus("");
     }
@@ -236,24 +294,44 @@ function boxWhere(south, west, north, east) {
     return `latitude > ${south} and latitude < ${north} and longitude > ${west} and longitude < ${east}`;
 }
 
-document.getElementById("submit").addEventListener("click", () => {
-    const buildingNumber = document.getElementById("building_number").value.trim();
-    if (!buildingNumber) {
-        showStatus("Enter a building number to search.");
+// Find restaurants whose name contains the typed text, ignoring case.
+function searchByName() {
+    // % is the SoQL wildcard, so drop any the user typed.
+    const name = document.getElementById("restaurant-search").value.replace(/%/g, "").trim();
+    if (!name) {
+        showStatus("Enter a restaurant name to search.");
         return;
     }
-    search(`building = ${soqlString(buildingNumber)}`);
+    search(`upper(dba) like ${soqlString("%" + name.toUpperCase() + "%")}`);
+}
+
+document.getElementById("submit").addEventListener("click", searchByName);
+document.getElementById("restaurant-search").addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+        searchByName();
+    }
 });
+
+// Mark which of the Map and List buttons is selected.
+function setActiveViewButton(activeId) {
+    ["toggle-map-view", "toggle-list-view"].forEach(id => {
+        const button = document.getElementById(id);
+        button.classList.toggle('active', id === activeId);
+        button.setAttribute('aria-pressed', String(id === activeId));
+    });
+}
 
 document.getElementById("toggle-map-view").addEventListener("click", () => {
     document.getElementById("map-view").classList.remove('d-none');
     document.getElementById("list-view").classList.add('d-none');
+    setActiveViewButton("toggle-map-view");
     map.invalidateSize();
 });
 
 document.getElementById("toggle-list-view").addEventListener("click", () => {
     document.getElementById("map-view").classList.add('d-none');
     document.getElementById("list-view").classList.remove('d-none');
+    setActiveViewButton("toggle-list-view");
     map.invalidateSize();
 });
 
