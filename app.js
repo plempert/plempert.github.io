@@ -64,25 +64,22 @@ async function queryInspections(where, order) {
 }
 
 
-const PEST_COLORS = { fill: "#8b0000", text: "#fff" };
-const CLEAN_COLORS = { fill: "#90ee90", text: "#1a1a1a" };
-
-// grade is "A", "B", "C" or null; with no grade the pin shows a plain white dot.
-function pinIcon(colors, grade) {
-    const center = grade
-        ? `<text x="12.5" y="17" text-anchor="middle" font-family="sans-serif" font-size="13"
-                 font-weight="bold" fill="${colors.text}">${grade}</text>`
-        : `<circle cx="12.5" cy="12.5" r="4.5" fill="#fff"/>`;
+// Map pins are round grade badges with a white ring and a small pointer, styled in styles.css.
+// Dark red means the latest inspection found pests; light green means it didn't.
+// grade is "A", "B", "C" or null; with no grade the badge shows a small dot.
+function pinIcon(hasPestViolation, grade) {
+    const label = grade
+        ? `<span class="grade-pin-letter">${grade}</span>`
+        : `<span class="grade-pin-dot"></span>`;
     return L.divIcon({
-        className: "",
-        html: `<svg xmlns="http://www.w3.org/2000/svg" width="25" height="41" viewBox="0 0 25 41">
-            <path d="M12.5 0C5.6 0 0 5.6 0 12.5 0 21.9 12.5 41 12.5 41S25 21.9 25 12.5C25 5.6 19.4 0 12.5 0z"
-                  fill="${colors.fill}" stroke="#333" stroke-width="1"/>
-            ${center}
-        </svg>`,
-        iconSize: [25, 41],
-        iconAnchor: [12.5, 41],
-        popupAnchor: [0, -36]
+        className: "grade-pin-icon",
+        html: `<div class="grade-pin ${hasPestViolation ? "grade-pin-pest" : "grade-pin-clean"}">
+            <span class="grade-pin-tail"></span>
+            <span class="grade-pin-head">${label}</span>
+        </div>`,
+        iconSize: [30, 38],
+        iconAnchor: [15, 37],
+        popupAnchor: [0, -34]
     });
 }
 
@@ -90,8 +87,7 @@ const iconCache = new Map();
 function iconFor(restaurant) {
     const key = `${restaurant.hasPestViolation}-${restaurant.currentGrade}`;
     if (!iconCache.has(key)) {
-        const colors = restaurant.hasPestViolation ? PEST_COLORS : CLEAN_COLORS;
-        iconCache.set(key, pinIcon(colors, restaurant.currentGrade));
+        iconCache.set(key, pinIcon(restaurant.hasPestViolation, restaurant.currentGrade));
     }
     return iconCache.get(key);
 }
@@ -106,9 +102,25 @@ function hasLocation(restaurant) {
     return Number.isFinite(lat) && Number.isFinite(lon) && lat !== 0 && lon !== 0;
 }
 
+// The pin whose inspections are open is enlarged and drawn above the others.
+let selectedMarker = null;
+
+function selectMarker(camis) {
+    if (selectedMarker) {
+        selectedMarker.getElement()?.classList.remove("is-selected");
+        selectedMarker.setZIndexOffset(0);
+    }
+    selectedMarker = markers.find(marker => marker.camis === camis) || null;
+    if (selectedMarker) {
+        selectedMarker.getElement()?.classList.add("is-selected");
+        selectedMarker.setZIndexOffset(900); // above other pins, below the location dot
+    }
+}
+
 function addMarkers(restaurants) {
     markers.forEach(marker => map.removeLayer(marker));
     markers = [];
+    selectedMarker = null;
 
     const located = restaurants.filter(hasLocation);
     located.forEach(restaurant => {
@@ -125,6 +137,7 @@ function addMarkers(restaurants) {
         });
         // Tapping a pin labels it with a popup and loads its inspections straight away.
         // keepPinVisible moves the map instead of Leaflet's popup auto-pan, which ignores the panels.
+        marker.camis = restaurant.camis;
         marker.addTo(map).bindPopup(popupContent, {autoPan: false});
         marker.on("click", () => {
             showViolations(restaurant.camis, restaurant.dba);
@@ -252,11 +265,13 @@ function closeDetails() {
     document.getElementById("restaurant-details").classList.add("d-none");
     document.getElementById("overlay").classList.remove("showing-details");
     map.closePopup();
+    selectMarker(null);
 }
 
 async function showViolations(camis, restaurantName) {
     const request = ++latestDetailsRequest;
     openDetails(restaurantName);
+    selectMarker(camis);
 
     let rows;
     try {

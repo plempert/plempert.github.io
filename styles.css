@@ -433,6 +433,72 @@ button:focus-visible {
     color: var(--muted);
 }
 
+/* Restaurant pins: a round grade badge with a white ring and a small pointer */
+.grade-pin {
+    position: relative;
+    width: 30px;
+    height: 38px;
+    transform-origin: 50% 100%;
+    transition: transform 0.15s ease;
+    filter: drop-shadow(0 2px 3px rgba(17, 24, 39, 0.35));
+}
+.grade-pin-head {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2.5px solid #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--pin-fill);
+    color: var(--pin-text);
+}
+.grade-pin-tail {
+    /* A square turned 45°, ringed in white on its two lower sides, makes the pointer */
+    position: absolute;
+    left: 8px;
+    top: 21px;
+    width: 14px;
+    height: 14px;
+    transform: rotate(45deg);
+    background: var(--pin-fill);
+    border-right: 2.5px solid #ffffff;
+    border-bottom: 2.5px solid #ffffff;
+    border-bottom-right-radius: 2px;
+}
+.grade-pin-letter {
+    font-size: 14px;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.02em;
+}
+.grade-pin-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.7;
+}
+.grade-pin-pest {
+    --pin-fill: #8b0000;
+    --pin-text: #ffffff;
+}
+.grade-pin-clean {
+    --pin-fill: #90ee90;
+    --pin-text: #14532d;
+}
+.grade-pin-icon:hover .grade-pin {
+    transform: scale(1.12);
+}
+/* The pin whose inspections are open */
+.grade-pin-icon.is-selected .grade-pin {
+    transform: scale(1.3);
+    filter: drop-shadow(0 4px 6px rgba(17, 24, 39, 0.45));
+}
+
 /* The user's location from Near me: blue dot, white ring, soft pulse */
 .user-location {
     position: relative;
