@@ -178,6 +178,16 @@ button:focus-visible {
     background: #f3f4f6;
     border-color: #d1d5db;
 }
+.btn-chip:disabled,
+.btn-chip:disabled:hover {
+    background: var(--surface);
+    border-color: var(--border);
+    color: #9ca3af;
+    cursor: not-allowed;
+}
+.btn-chip:disabled svg {
+    stroke: #9ca3af;
+}
 .btn-chip svg {
     width: 15px;
     height: 15px;

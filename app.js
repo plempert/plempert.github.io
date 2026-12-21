@@ -1,6 +1,9 @@
 const API_URL = "https://data.cityofnewyork.us/resource/43nn-pn8j.json";
 // The API returns 1000 rows unless asked for more.
 const ROW_LIMIT = 5000;
+// "Search this area" only works once the visible map is about this small: roughly zoom 16
+// on a phone or laptop. Any bigger and a search returns too many restaurants to be useful.
+const MAX_SEARCH_AREA_KM2 = 2.5;
 
 // center of the map
 const center = [40.712, -74.006];
@@ -117,7 +120,8 @@ function selectMarker(camis) {
     }
 }
 
-function addMarkers(restaurants) {
+// fitMap: zoom the map to the results. Area searches pass false, since the user chose the view.
+function addMarkers(restaurants, fitMap = true) {
     markers.forEach(marker => map.removeLayer(marker));
     markers = [];
     selectedMarker = null;
@@ -146,7 +150,7 @@ function addMarkers(restaurants) {
         markers.push(marker);
     });
 
-    if (located.length > 0) {
+    if (fitMap && located.length > 0) {
         fitResults(located.map(r => [r.latitude, r.longitude]));
     }
 }
@@ -258,6 +262,7 @@ function openDetails(restaurantName) {
     document.getElementById("overlay").classList.add("showing-details");
     document.getElementById("restaurant-details").classList.remove("d-none");
     document.getElementById("violations").scrollTop = 0;
+    updateAreaSearchButton();
 }
 
 function closeDetails() {
@@ -266,6 +271,7 @@ function closeDetails() {
     document.getElementById("overlay").classList.remove("showing-details");
     map.closePopup();
     selectMarker(null);
+    updateAreaSearchButton();
 }
 
 async function showViolations(camis, restaurantName) {
@@ -349,7 +355,7 @@ document.addEventListener("keydown", event => {
     }
 });
 
-function showRestaurants(rows) {
+function showRestaurants(rows, fitMap = true) {
     // Rows come newest first, so the first row seen for each restaurant is its latest inspection.
     // Inspection dates of 1900-01-01 mark restaurants that have not been inspected yet.
     const byCamis = new Map();
@@ -382,7 +388,7 @@ function showRestaurants(rows) {
     });
     const restaurants = Array.from(byCamis.values());
 
-    addMarkers(restaurants);
+    addMarkers(restaurants, fitMap);
     fillRestaurantsTable(restaurants);
 
     if (restaurants.length === 0) {
@@ -394,11 +400,11 @@ function showRestaurants(rows) {
     }
 }
 
-async function search(where) {
+async function search(where, fitMap = true) {
     closeDetails();
     showStatus("Searching…");
     try {
-        showRestaurants(await queryInspections(where, "inspection_date DESC"));
+        showRestaurants(await queryInspections(where, "inspection_date DESC"), fitMap);
     } catch (err) {
         showStatus(`Search failed: ${err.message}`);
     }
@@ -433,6 +439,7 @@ function setActiveViewButton(activeId) {
         button.classList.toggle('active', id === activeId);
         button.setAttribute('aria-pressed', String(id === activeId));
     });
+    updateAreaSearchButton();
 }
 
 // The map is always on screen; List shows the list panel over it and Map hides it.
@@ -527,7 +534,38 @@ function visibleMapBounds() {
     );
 }
 
-document.getElementById("search-by-map-area").addEventListener("click", () => {
+function visibleAreaKm2() {
     const bounds = visibleMapBounds();
-    search(boxWhere(bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()));
+    const kmPerDegree = 111.32;
+    const height = (bounds.getNorth() - bounds.getSouth()) * kmPerDegree;
+    const width = (bounds.getEast() - bounds.getWest()) * kmPerDegree
+        * Math.cos(bounds.getCenter().lat * Math.PI / 180);
+    return Math.abs(height * width);
+}
+
+function canSearchVisibleArea() {
+    return visibleAreaKm2() <= MAX_SEARCH_AREA_KM2;
+}
+
+function updateAreaSearchButton() {
+    const button = document.getElementById("search-by-map-area");
+    const allowed = canSearchVisibleArea();
+    button.disabled = !allowed;
+    document.getElementById("search-area-label").textContent = allowed ? "Search this area" : "Zoom in to search";
+    button.setAttribute("aria-label", allowed ? "Search map area" : "Zoom in to search this area");
+    button.title = allowed
+        ? "Search the part of the map you can see"
+        : "The map shows too much area. Zoom in to search it.";
+}
+
+map.on("moveend resize", updateAreaSearchButton);
+updateAreaSearchButton();
+
+document.getElementById("search-by-map-area").addEventListener("click", () => {
+    if (!canSearchVisibleArea()) {
+        updateAreaSearchButton();
+        return;
+    }
+    const bounds = visibleMapBounds();
+    search(boxWhere(bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()), false);
 });
