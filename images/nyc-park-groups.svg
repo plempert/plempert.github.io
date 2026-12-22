@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- A tree beside a repeating row of dates. -->
+  <rect width="512" height="512" fill="#1f6b3a"/>
+  <path d="M236 300h40v112h-40z" fill="#fff"/><circle cx="256" cy="206" r="112" fill="#fff"/>
+  <g fill="#1f6b3a"><circle cx="206" cy="206" r="17"/><circle cx="256" cy="206" r="17"/><circle cx="306" cy="206" r="17"/></g>
+</svg>
