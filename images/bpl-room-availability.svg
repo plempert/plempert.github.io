@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- An open door: a room that's free. -->
+  <rect width="512" height="512" fill="#14213a"/>
+  <path d="M136 408V104H376V408" fill="#ffd23f"/>
+  <path d="M136 104L292 148V452L136 408Z" fill="#ffffff"/>
+  <circle cx="260" cy="300" r="15" fill="#14213a"/>
+  <path d="M84 408H136M376 408H428" stroke="#ffffff" stroke-width="22" stroke-linecap="round"/>
+</svg>
