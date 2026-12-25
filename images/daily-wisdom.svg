@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- A speech bubble with a bookmark: words worth keeping. -->
+  <rect width="512" height="512" fill="#0b6470"/>
+  <path d="M136 108H376A44 44 0 0 1 420 152V312A44 44 0 0 1 376 356H236L152 424V356H136A44 44 0 0 1 92 312V152A44 44 0 0 1 136 108Z" fill="#fff"/>
+  <path d="M282 108H362V252L322 218L282 252Z" fill="#f2b84b"/>
+</svg>
