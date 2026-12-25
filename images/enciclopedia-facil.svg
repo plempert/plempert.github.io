@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <!-- An open book with a cat's paw print across its pages. -->
+  <rect width="512" height="512" fill="#b3372b"/>
+  <path d="M256 150C210 112 140 104 76 118V384C140 370 210 378 256 416C302 378 372 370 436 384V118C372 104 302 112 256 150Z" fill="#fff"/>
+  <g fill="#b3372b"><ellipse cx="184" cy="236" rx="22" ry="29"/><ellipse cx="231" cy="203" rx="22" ry="31"/><ellipse cx="281" cy="203" rx="22" ry="31"/><ellipse cx="328" cy="236" rx="22" ry="29"/>
+  <path d="M256 252C222 252 192 290 192 316C192 344 226 342 256 334C286 342 320 344 320 316C320 290 290 252 256 252Z"/></g>
+</svg>
